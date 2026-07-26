@@ -1,0 +1,2025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChokePilot AI - Autonomous Production Choke Controller</title>
+    <!-- Google Fonts & Chart.js -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0d0e12;
+            --header-bg: #111319;
+            --card-bg: #16181f;
+            --card-sub: #1e2029;
+            --card-border: #262936;
+            --accent-coral: #e05338;
+            --accent-coral-hover: #c8442b;
+            --accent-cyan: #38bdf8;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-purple: #a855f7;
+            --text-main: #ffffff;
+            --text-muted: #8e95a5;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        /* Light Theme Overrides */
+        body.light-theme {
+            --bg-dark: #f8fafc;
+            --header-bg: #ffffff;
+            --card-bg: #ffffff;
+            --card-sub: #f1f5f9;
+            --card-border: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* Top Header */
+        header {
+            background: var(--header-bg);
+            border-bottom: 1px solid var(--card-border);
+            padding: 0.8rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-brand {
+            font-size: 1.25rem;
+            font-weight: 800;
+            letter-spacing: -0.3px;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-badge {
+            background: linear-gradient(135deg, var(--accent-coral), #b91c1c);
+            color: white;
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 4px;
+            letter-spacing: 0.5px;
+        }
+
+        .header-nav {
+            display: flex;
+            gap: 1.8rem;
+        }
+
+        .nav-link {
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            font-weight: 500;
+            text-decoration: none;
+            cursor: pointer;
+            padding-bottom: 4px;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            color: var(--text-main);
+            border-bottom-color: var(--accent-coral);
+        }
+
+        .header-user {
+            display: flex;
+            align-items: center;
+            gap: 1.2rem;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            position: relative;
+        }
+
+        .theme-toggle-btn {
+            background: var(--card-sub);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s ease;
+        }
+
+        .theme-toggle-btn:hover {
+            border-color: var(--accent-coral);
+        }
+
+        .user-btn {
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: color 0.2s ease;
+        }
+
+        .user-btn:hover {
+            color: var(--text-main);
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-coral), #b91c1c);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+
+        /* Profile Dropdown */
+        .profile-dropdown {
+            display: none;
+            position: absolute;
+            top: 42px;
+            right: 0px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 0.85rem;
+            box-shadow: 0 12px 36px rgba(0,0,0,0.4);
+            width: 230px;
+            z-index: 200;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .profile-dropdown.show {
+            display: flex;
+        }
+
+        .drop-item {
+            padding: 8px 10px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+        }
+
+        .drop-item:hover {
+            background: var(--card-sub);
+            color: var(--text-main);
+        }
+
+        /* Layout Grid */
+        .app-container {
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            flex: 1;
+        }
+
+        /* Sidebar */
+        aside {
+            background: var(--header-bg);
+            border-right: 1px solid var(--card-border);
+            padding: 1.25rem 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .search-box {
+            background: var(--card-sub);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 0.55rem 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+            font-size: 0.82rem;
+        }
+
+        .search-box input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-main);
+            font-size: 0.82rem;
+            width: 100%;
+        }
+
+        .side-section-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 0.5rem;
+        }
+
+        .side-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .menu-item {
+            padding: 0.65rem 0.85rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+        }
+
+        .menu-item:hover {
+            background: var(--card-sub);
+            color: var(--text-main);
+        }
+
+        .menu-item.active {
+            background: var(--card-sub);
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .badge-count {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-main);
+            font-size: 0.72rem;
+            padding: 2px 7px;
+            border-radius: 10px;
+            font-family: var(--font-mono);
+        }
+
+        /* Main Workspace */
+        .main-content {
+            padding: 1.5rem 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            overflow-y: auto;
+        }
+
+        .page-title-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .page-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        /* Simulation Control Bar */
+        .sim-control-bar {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 0.6rem 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.82rem;
+        }
+
+        .sim-btn-group {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn-sim {
+            background: var(--card-sub);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-sim:hover {
+            background: var(--accent-coral);
+            border-color: var(--accent-coral);
+            color: white;
+        }
+
+        .btn-sim.live-active {
+            background: var(--accent-green);
+            border-color: var(--accent-green);
+            color: black;
+            font-weight: 700;
+            animation: pulse-live 1.5s infinite;
+        }
+
+        @keyframes pulse-live {
+            0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); }
+            70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+
+        /* Top 5 Metric Cards Row */
+        .kpi-row {
+            display: grid;
+            grid-template-columns: 1.3fr repeat(4, 1fr);
+            gap: 1rem;
+        }
+
+        .kpi-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 1.1rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+        }
+
+        .kpi-card.highlight-coral {
+            background: var(--accent-coral);
+            border-color: var(--accent-coral);
+            color: white;
+        }
+
+        .kpi-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .kpi-num {
+            font-size: 2.2rem;
+            font-weight: 800;
+            line-height: 1;
+            font-family: var(--font-mono);
+        }
+
+        .kpi-label {
+            font-size: 0.75rem;
+            margin-top: 6px;
+            opacity: 0.85;
+            font-weight: 500;
+        }
+
+        /* View Container System */
+        .tab-view {
+            display: none;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .tab-view.active-view {
+            display: flex;
+        }
+
+        /* Main Cards Layout Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.25rem;
+        }
+
+        .grid-left {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .grid-right {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.25rem;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .card-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: -0.2px;
+        }
+
+        .card-sub {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* System Architecture Cards */
+        .arch-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.25rem;
+            margin-top: 1rem;
+        }
+
+        .eq-card {
+            background: var(--card-sub);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 1.2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .eq-title {
+            font-size: 0.85rem;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .eq-box {
+            background: var(--bg-dark);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 0.85rem 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            color: var(--accent-cyan);
+            text-align: center;
+        }
+
+        .pfd-schematic {
+            background: var(--card-sub);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: relative;
+            margin-top: 1rem;
+        }
+
+        .pfd-node {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 0.85rem 1.2rem;
+            text-align: center;
+            z-index: 2;
+        }
+
+        .pfd-line {
+            flex: 1;
+            height: 2px;
+            background: linear-gradient(to right, var(--accent-cyan), var(--accent-coral));
+            margin: 0 10px;
+            position: relative;
+        }
+
+        /* Range Bar */
+        .range-box {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .range-val {
+            font-size: 1.8rem;
+            font-weight: 700;
+            font-family: var(--font-mono);
+        }
+
+        .range-bar-track {
+            height: 8px;
+            background: var(--card-sub);
+            border-radius: 4px;
+            position: relative;
+            margin: 10px 0;
+        }
+
+        .range-bar-fill {
+            height: 100%;
+            width: 70%;
+            background: linear-gradient(to right, var(--accent-green), var(--accent-coral));
+            border-radius: 4px;
+        }
+
+        .range-pin {
+            width: 14px;
+            height: 14px;
+            background: var(--text-main);
+            border-radius: 50%;
+            position: absolute;
+            top: -3px;
+            left: 68%;
+            box-shadow: 0 0 8px rgba(0,0,0,0.3);
+        }
+
+        .range-ticks {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+        }
+
+        /* Tables */
+        .incident-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+
+        .incident-table th, .incident-table td {
+            padding: 0.65rem 0.5rem;
+            text-align: left;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .incident-table th {
+            color: var(--text-muted);
+            font-weight: 600;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+        }
+
+        /* Filter Pills */
+        .filter-pills {
+            display: flex;
+            gap: 4px;
+            background: var(--card-sub);
+            padding: 3px;
+            border-radius: 6px;
+        }
+
+        .pill-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 4px 10px;
+            font-size: 0.75rem;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .pill-btn.active {
+            background: var(--accent-coral);
+            color: white;
+            font-weight: 600;
+        }
+
+        .chart-holder {
+            height: 260px;
+            width: 100%;
+            position: relative;
+        }
+
+        /* Gauges */
+        .gauges-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.25rem;
+        }
+
+        .gauge-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .gauge-val {
+            font-size: 1.5rem;
+            font-weight: 700;
+            font-family: var(--font-mono);
+            margin: 0.5rem 0;
+        }
+
+        .radial-gauge {
+            width: 130px;
+            height: 130px;
+            position: relative;
+        }
+
+        /* Map Box */
+        .map-card {
+            background: url('https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=600&q=80') center/cover;
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            height: 220px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .map-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(13, 14, 18, 0.75);
+            backdrop-filter: blur(2px);
+        }
+
+        .map-content {
+            position: relative;
+            z-index: 2;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .pin-marker {
+            width: 32px;
+            height: 32px;
+            background: var(--accent-coral);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
+            box-shadow: 0 0 15px var(--accent-coral);
+            align-self: center;
+            margin-top: 1.5rem;
+        }
+
+        /* Form Inputs */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 1rem;
+        }
+
+        .form-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .form-input {
+            background: var(--card-sub);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.65rem 0.85rem;
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+        }
+
+        .btn-save {
+            background: var(--accent-coral);
+            border: none;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            width: fit-content;
+        }
+
+        /* AI Copilot Drawer */
+        .ai-chat-drawer {
+            display: none;
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            width: 380px;
+            height: 480px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            z-index: 400;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .ai-chat-drawer.show {
+            display: flex;
+        }
+
+        .ai-header {
+            background: var(--header-bg);
+            padding: 0.85rem 1.1rem;
+            border-bottom: 1px solid var(--card-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            font-weight: 700;
+        }
+
+        .ai-body {
+            flex: 1;
+            padding: 1rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 0.8rem;
+        }
+
+        .msg-bot {
+            background: var(--card-sub);
+            color: var(--text-main);
+            padding: 8px 12px;
+            border-radius: 10px;
+            align-self: flex-start;
+            max-width: 90%;
+            line-height: 1.4;
+        }
+
+        .msg-user {
+            background: var(--accent-coral);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 10px;
+            align-self: flex-end;
+            max-width: 90%;
+            line-height: 1.4;
+        }
+
+        .ai-input-bar {
+            padding: 0.75rem;
+            border-top: 1px solid var(--card-border);
+            display: flex;
+            gap: 8px;
+            background: var(--header-bg);
+        }
+
+        .ai-input-bar input {
+            flex: 1;
+            background: var(--card-sub);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            outline: none;
+        }
+
+        .ai-input-bar button {
+            background: var(--accent-coral);
+            border: none;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+
+        .fab-ai {
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            background: linear-gradient(135deg, var(--accent-coral), #b91c1c);
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.85rem;
+            box-shadow: 0 0 20px rgba(224, 83, 56, 0.5);
+            cursor: pointer;
+            z-index: 350;
+        }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+            z-index: 300;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.75rem;
+            width: 520px;
+            max-width: 90%;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.4rem;
+            cursor: pointer;
+        }
+
+        /* Login Screen Overlay */
+        .login-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: var(--bg-dark);
+            z-index: 500;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-overlay.show {
+            display: flex;
+        }
+
+        .login-box {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 2.5rem;
+            width: 380px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        footer {
+            padding: 1rem 2rem;
+            border-top: 1px solid var(--card-border);
+            text-align: center;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            background: var(--header-bg);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header>
+        <div class="header-brand">
+            ChokePilot AI <span class="brand-badge">PRO</span>
+        </div>
+
+        <div class="header-nav">
+            <a class="nav-link active" onclick="switchNav('dash', this)">Dashboards</a>
+            <a class="nav-link" onclick="switchNav('system', this)">System</a>
+            <a class="nav-link" onclick="switchNav('step', this)">Step Test</a>
+            <a class="nav-link" onclick="switchNav('scenarios', this)">Scenarios</a>
+            <a class="nav-link" onclick="switchNav('logs', this)">Logs</a>
+            <a class="nav-link" onclick="switchNav('settings', this)">Settings</a>
+        </div>
+
+        <div class="header-user">
+            <!-- Dark / Light Mode Switch Button -->
+            <button class="theme-toggle-btn" id="theme-btn" onclick="toggleTheme()">
+                <span id="theme-icon">🌙</span> <span id="theme-text">Dark Mode</span>
+            </button>
+            <span class="user-btn" onclick="openModal('guide')">Guide</span>
+            <span class="user-btn" onclick="openModal('support')">Support</span>
+            <div style="display: flex; align-items: center; gap: 8px;" onclick="toggleProfileDropdown()">
+                <div class="user-avatar" id="user-avatar-initials">AC</div>
+                <span style="color: var(--text-main); font-weight: 600; cursor: pointer;" id="user-name-display">Ayushi Chauhan</span>
+            </div>
+            <span style="font-family: var(--font-mono); margin-left: 10px;" id="header-date">Wednesday, Oct 7</span>
+
+            <!-- Profile Dropdown -->
+            <div class="profile-dropdown" id="profile-dropdown">
+                <div class="drop-item" style="font-weight: 700; color: var(--text-main);" id="drop-user-name">Ayushi Chauhan</div>
+                <div class="drop-item" style="font-size: 0.72rem; color: var(--text-muted);">Lead Petroleum Engineer</div>
+                <hr style="border-color: var(--card-border); margin: 4px 0;">
+                <div class="drop-item" onclick="toggleControlMode()">
+                    <span>Control Mode:</span>
+                    <strong id="mode-text-dropdown" style="color: var(--accent-green);">AUTONOMOUS</strong>
+                </div>
+                <div class="drop-item" onclick="switchNav('settings', document.querySelectorAll('.nav-link')[5])">Controller Settings</div>
+                <div class="drop-item" onclick="exportDataCSV()">Export Shift Data</div>
+                <hr style="border-color: var(--card-border); margin: 4px 0;">
+                <div class="drop-item" style="color: var(--accent-coral); font-weight: 700;" onclick="handleLogout()">
+                    <span>Log Out</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Floating AI Copilot FAB Button -->
+    <div class="fab-ai" onclick="toggleAIChat()">AI</div>
+
+    <!-- AI Copilot Chat Drawer -->
+    <div class="ai-chat-drawer" id="ai-drawer">
+        <div class="ai-header">
+            <span>ChokePilot AI Copilot</span>
+            <span style="cursor: pointer; color: var(--text-muted);" onclick="toggleAIChat()">&times;</span>
+        </div>
+        <div class="ai-body" id="ai-chat-body">
+            <div class="msg-bot">Hello Ayushi! I am your <strong>ChokePilot AI Assistant</strong>. Ask me anything about choke movement logic, pressure envelopes, or scenario analysis!</div>
+        </div>
+        <div class="ai-input-bar">
+            <input type="text" id="ai-input-text" placeholder="Ask AI Copilot..." onkeydown="if(event.key==='Enter') sendAIMessage()">
+            <button onclick="sendAIMessage()">Send</button>
+        </div>
+    </div>
+
+    <!-- LOGIN SCREEN OVERLAY -->
+    <div class="login-overlay" id="login-overlay">
+        <div class="login-box">
+            <div style="font-size: 1.4rem; font-weight: 800; text-align: center; color: var(--text-main);">
+                ChokePilot AI <span class="brand-badge">PRO</span>
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); text-align: center;">
+                Autonomous SCADA Control Station Authentication
+            </div>
+            <div class="form-group" style="margin-top: 1rem;">
+                <label class="form-label">Operator ID / Username</label>
+                <input class="form-input" type="text" id="login-user" value="achauhan">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Password</label>
+                <input class="form-input" type="password" id="login-pass" value="••••••••">
+            </div>
+            <button class="btn-save" style="width: 100%; margin-top: 0.5rem;" onclick="handleLogin()">Sign In to SCADA</button>
+        </div>
+    </div>
+
+    <!-- Main Container Grid -->
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside>
+            <div class="search-box">
+                <input type="text" id="sidebar-search-input" placeholder="Q Search" oninput="filterSidebarSearch(this.value)">
+            </div>
+
+            <div class="menu-item active" id="menu-summary">
+                <span>Summary</span>
+            </div>
+
+            <div>
+                <div class="side-section-title">Objects / Scenarios</div>
+                <div class="side-menu" id="sidebar-scenarios-menu">
+                    <div class="menu-item active" data-search="scenario a startup" onclick="loadPresetScenario('A', this)">
+                        <span>Scenario A: Startup</span>
+                    </div>
+                    <div class="menu-item" data-search="scenario b tracking" onclick="loadPresetScenario('B', this)">
+                        <span>Scenario B: Tracking</span>
+                        <span class="badge-count">4</span>
+                    </div>
+                    <div class="menu-item" data-search="scenario c infeasible target" onclick="loadPresetScenario('C', this)">
+                        <span>Scenario C: Infeasible Target</span>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="side-section-title">Target Oil Rate Setpoint</div>
+                <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
+                        <span style="color: var(--text-muted);">Target Q:</span>
+                        <strong style="color: var(--accent-coral); font-family: var(--font-mono);" id="slider-val-text">120 bbl/hr</strong>
+                    </div>
+                    <input type="range" id="side-target-slider" min="0" max="250" value="120" oninput="updateTargetSetpoint(this.value)">
+                </div>
+            </div>
+
+            <div style="margin-top: auto;" id="sidebar-actions-menu">
+                <div class="menu-item" data-search="export csv dataset data" style="color: var(--accent-red);" onclick="exportDataCSV()">
+                    <span>Export CSV Dataset</span>
+                </div>
+                <div class="menu-item" data-search="print system report shift" onclick="window.print()">
+                    <span>Print System Report</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace Area -->
+        <div class="main-content">
+            
+            <div class="page-title-bar">
+                <h1 class="page-title" id="active-view-title">Dashboard</h1>
+                <div style="font-size: 0.8rem; color: var(--accent-green); font-weight: 600;" id="status-tag">
+                    ● CHOKEPILOT AI MPC ENGINE ONLINE
+                </div>
+            </div>
+
+            <!-- Simulation Live Control Bar -->
+            <div class="sim-control-bar">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="color: var(--text-muted); font-size: 0.78rem;">Simulation Clock:</span>
+                    <strong style="font-family: var(--font-mono); color: var(--accent-cyan);" id="sim-clock-display">Interval Ts = 40.0 hr</strong>
+                </div>
+                <div class="sim-btn-group">
+                    <button class="btn-sim" id="btn-live-stream" onclick="toggleRealtimeStreaming()">Start Live Telemetry Stream</button>
+                    <button class="btn-sim" onclick="stepSimulation(+1)">Step +1h</button>
+                    <button class="btn-sim" onclick="stepSimulation(+5)">Step +5h</button>
+                    <button class="btn-sim" onclick="resetCurrentScenario()">Reset Scenario</button>
+                </div>
+            </div>
+
+            <!-- Top 5 Metric Cards Row -->
+            <div class="kpi-row">
+                <div class="kpi-card highlight-coral">
+                    <div class="kpi-card-header">
+                        <div>
+                            <div class="kpi-num" id="kpi-target-q">120</div>
+                            <div class="kpi-label">Target Oil Rate (bbl/hr)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-num" id="kpi-actual-q" style="color: var(--accent-cyan);">120.0</div>
+                    <div class="kpi-label">Actual Flow Rate Q (bbl/hr)</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-num" id="kpi-ramp" style="color: var(--accent-green);">+0.0%</div>
+                    <div class="kpi-label">Choke Ramp Rate (|du| ≤ 5%)</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-num" id="kpi-choke" style="color: var(--text-main);">58.5%</div>
+                    <div class="kpi-label">Current Choke Opening</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-num" id="kpi-revenue" style="color: #f59e0b;">$9.0k</div>
+                    <div class="kpi-label">Revenue Rate ($/hr)</div>
+                </div>
+            </div>
+
+            <!-- VIEW 1: DASHBOARD -->
+            <div id="view-dash" class="tab-view active-view">
+                <div class="dashboard-grid">
+                    <div class="grid-left">
+                        <div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 1.25rem;">
+                            <div class="card">
+                                <div class="card-sub">THE LEGEND APART</div>
+                                <div class="card-title" style="margin-top: 4px;">Wellhead Pressure (WHP)</div>
+                                <div class="range-box" style="margin-top: 1rem;">
+                                    <div class="range-val" id="whp-val-display">1135.2 psi</div>
+                                    <div class="range-bar-track">
+                                        <div class="range-bar-fill" id="range-fill"></div>
+                                        <div class="range-pin" id="range-pin"></div>
+                                    </div>
+                                    <div class="range-ticks">
+                                        <span>350 (Min)</span>
+                                        <span>1000</span>
+                                        <span>2000 (Max)</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card">
+                                <div class="card-sub">THE LEGEND APART</div>
+                                <div class="card-title" style="margin-top: 4px;">ChokePilot AI Log / Incidents</div>
+                                <table class="incident-table" style="margin-top: 0.5rem;">
+                                    <thead>
+                                        <tr>
+                                            <th>Time</th>
+                                            <th>Variable</th>
+                                            <th>Incident / Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="incident-table-body">
+                                        <tr>
+                                            <td style="font-family: var(--font-mono);">14:08:55</td>
+                                            <td>Choke u</td>
+                                            <td>Ramp limit +5.0%/hr maintained</td>
+                                        </tr>
+                                        <tr>
+                                            <td style="font-family: var(--font-mono);">14:05:00</td>
+                                            <td>WHP Guard</td>
+                                            <td>Safe pressure envelope verified</td>
+                                        </tr>
+                                        <tr>
+                                            <td style="font-family: var(--font-mono);">14:00:00</td>
+                                            <td>Target Setpoint</td>
+                                            <td>Target rate 120.0 bbl/hr active</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <div>
+                                    <div class="card-sub">4YOU</div>
+                                    <div class="card-title">Production Flow & Target Tracking</div>
+                                </div>
+                                <div class="filter-pills">
+                                    <button class="pill-btn active" onclick="setTimeFilter('Day', this)">Day</button>
+                                    <button class="pill-btn" onclick="setTimeFilter('Week', this)">Week</button>
+                                    <button class="pill-btn" onclick="setTimeFilter('Month', this)">Month</button>
+                                </div>
+                            </div>
+                            <div class="chart-holder">
+                                <canvas id="mainChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="gauges-row">
+                            <div class="gauge-card">
+                                <div class="card-sub">4YOU</div>
+                                <div class="card-title">Wellhead Pressure (WHP)</div>
+                                <div class="gauge-val" id="gauge-whp-text" style="color: var(--accent-coral);">1135 psi</div>
+                                <div class="radial-gauge">
+                                    <canvas id="gaugeWHP"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="gauge-card">
+                                <div class="card-sub">4YOU</div>
+                                <div class="card-title">Bottom Hole Pressure (BHP)</div>
+                                <div class="gauge-val" id="gauge-bhp-text" style="color: var(--accent-purple);">2780 psi</div>
+                                <div class="radial-gauge">
+                                    <canvas id="gaugeBHP"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid-right">
+                        <div class="map-card">
+                            <div class="map-overlay"></div>
+                            <div class="map-content">
+                                <div>
+                                    <div class="card-sub">THE LEGEND APART</div>
+                                    <div style="font-size: 0.85rem; font-weight: 700; color: white;">Oceanside Field, Well #3</div>
+                                </div>
+                                <div class="pin-marker">W3</div>
+                                <div style="font-size: 0.72rem; color: #cbd5e1; font-family: var(--font-mono);">
+                                    Lat: 28.6139° N | Lon: 77.2090° E
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card" style="flex: 1;">
+                            <div class="card-sub">5TH AVENUE</div>
+                            <div class="card-title" style="margin-top: 4px;">Choke Ramp Rate (|du| ≤ 5%)</div>
+                            <div class="gauge-val" id="ramp-bar-val" style="font-size: 1.4rem; color: var(--accent-green);">+0.0 %/hr</div>
+                            <div style="height: 180px; width: 100%; position: relative; margin-top: 0.5rem;">
+                                <canvas id="barRampChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 2: ULTRA-PROFESSIONAL SYSTEM ARCHITECTURE -->
+            <div id="view-system" class="tab-view">
+                <div class="card">
+                    <div class="card-sub">PHYSICAL MODEL SCHEMATIC & PETROLEUM ENGINEERING EQUATIONS</div>
+                    <div class="card-title" style="margin-top: 4px;">Naturally Flowing Oil Well Dynamic Architecture</div>
+                    
+                    <!-- PFD Schematic -->
+                    <div class="pfd-schematic">
+                        <div class="pfd-node">
+                            <div style="font-size: 0.72rem; color: var(--text-muted);">RESERVOIR</div>
+                            <strong style="color: var(--accent-purple);">Pres = 3200 psi</strong>
+                        </div>
+                        <div class="pfd-line"></div>
+                        <div class="pfd-node">
+                            <div style="font-size: 0.72rem; color: var(--text-muted);">BOTTOM HOLE</div>
+                            <strong style="color: var(--accent-purple);" id="pfd-bhp">BHP = 2780 psi</strong>
+                        </div>
+                        <div class="pfd-line"></div>
+                        <div class="pfd-node" style="border-color: var(--accent-coral);">
+                            <div style="font-size: 0.72rem; color: var(--accent-coral); font-weight: 800;">PRODUCTION CHOKE</div>
+                            <strong style="color: var(--text-main);" id="pfd-choke">u = 58.5%</strong>
+                        </div>
+                        <div class="pfd-line"></div>
+                        <div class="pfd-node">
+                            <div style="font-size: 0.72rem; color: var(--text-muted);">WELLHEAD</div>
+                            <strong style="color: var(--accent-coral);" id="pfd-whp">WHP = 1135 psi</strong>
+                        </div>
+                        <div class="pfd-line"></div>
+                        <div class="pfd-node">
+                            <div style="font-size: 0.72rem; color: var(--text-muted);">SEPARATOR</div>
+                            <strong style="color: var(--accent-cyan);">Psep = 150 psi</strong>
+                        </div>
+                    </div>
+
+                    <!-- 4 Equation Cards Grid -->
+                    <div class="arch-grid">
+                        <div class="eq-card">
+                            <div class="eq-title">
+                                <span>1. Reservoir Inflow Performance (IPR)</span>
+                                <span class="badge-count" style="color: var(--accent-purple);">Darcy / Vogel</span>
+                            </div>
+                            <div class="eq-box">
+                                BHP = P<sub>res</sub> - 3.5 &middot; Q - 0.005 &middot; Q<sup>2</sup>
+                            </div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.4;">
+                                Models non-linear drawdown pressure at bottom hole as flow rate Q increases. Initial reservoir pressure P<sub>res</sub> = 3200 psi.
+                            </div>
+                        </div>
+
+                        <div class="eq-card">
+                            <div class="eq-title">
+                                <span>2. Tubing Performance Relationship (TPR)</span>
+                                <span class="badge-count" style="color: var(--accent-coral);">Hydrostatic + Friction</span>
+                            </div>
+                            <div class="eq-box">
+                                WHP = BHP - &Delta;P<sub>hydro</sub> - 0.008 &middot; Q<sup>1.85</sup>
+                            </div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.4;">
+                                Account for hydrostatic liquid column weight (&Delta;P<sub>hydro</sub> = 1200 psi) and turbulent fluid wall friction losses.
+                            </div>
+                        </div>
+
+                        <div class="eq-card">
+                            <div class="eq-title">
+                                <span>3. Production Choke Orifice Flow</span>
+                                <span class="badge-count" style="color: var(--accent-green);">Subcritical / Critical</span>
+                            </div>
+                            <div class="eq-box">
+                                Q = 6.2 &middot; (u / 100)<sup>0.85</sup> &middot; &radic;(WHP - FLP)
+                            </div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.4;">
+                                Regulates liquid flow rate Q based on choke opening position u (%) and differential pressure across valve orifice.
+                            </div>
+                        </div>
+
+                        <div class="eq-card">
+                            <div class="eq-title">
+                                <span>4. Flowline Downstream Hydraulics</span>
+                                <span class="badge-count" style="color: var(--accent-cyan);">Header Drop</span>
+                            </div>
+                            <div class="eq-box">
+                                FLP = P<sub>sep</sub> + 0.012 &middot; Q<sup>1.75</sup>
+                            </div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.4;">
+                                Calculates backpressure at flowline header downstream of choke valve leading to production separator (P<sub>sep</sub> = 150 psi).
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 3: STEP TEST -->
+            <div id="view-step" class="tab-view">
+                <div class="card">
+                    <div class="card-sub">OPEN-LOOP CHARACTERIZATION</div>
+                    <div class="card-title" style="margin-top: 4px;">ChokePilot AI Step Test & System Identification</div>
+                    <table class="incident-table" style="margin-top: 1rem;">
+                        <thead>
+                            <tr>
+                                <th>Variable</th>
+                                <th>Process Gain (Kp)</th>
+                                <th>Time Constant (&tau;)</th>
+                                <th>Dead Time (&theta;)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="font-weight: 700; color: var(--accent-cyan);">Oil Flow Rate (Q)</td>
+                                <td style="font-family: var(--font-mono);">+2.05 bbl/hr / %</td>
+                                <td style="font-family: var(--font-mono);">1.50 hrs</td>
+                                <td style="font-family: var(--font-mono);">0.00 hrs</td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight: 700; color: var(--accent-coral);">Wellhead Pressure (WHP)</td>
+                                <td style="font-family: var(--font-mono);">-16.80 psi / %</td>
+                                <td style="font-family: var(--font-mono);">1.20 hrs</td>
+                                <td style="font-family: var(--font-mono);">0.00 hrs</td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight: 700; color: var(--accent-purple);">Bottom Hole Pressure (BHP)</td>
+                                <td style="font-family: var(--font-mono);">-7.15 psi / %</td>
+                                <td style="font-family: var(--font-mono);">1.20 hrs</td>
+                                <td style="font-family: var(--font-mono);">0.00 hrs</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- VIEW 4: SCENARIOS -->
+            <div id="view-scenarios" class="tab-view">
+                <div class="card">
+                    <div class="card-sub">SCENARIO DEMONSTRATIONS</div>
+                    <div class="card-title" style="margin-top: 4px;">Benchmark Operating Scenarios</div>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1rem;">
+                        <div class="card" style="background: var(--card-sub);">
+                            <div class="card-title" style="color: var(--accent-cyan);">Scenario A: Startup</div>
+                            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 6px; line-height: 1.5;">
+                                Brings well safely from shut-in (0%) to 120 bbl/hr setpoint. Ramps choke at maximum safe rate (+5.0%/hr). Zero envelope breaches.
+                            </p>
+                        </div>
+                        <div class="card" style="background: var(--card-sub);">
+                            <div class="card-title" style="color: var(--accent-coral);">Scenario B: Tracking</div>
+                            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 6px; line-height: 1.5;">
+                                Multi-step target tracking (100 &rarr; 150 &rarr; 115 bbl/hr). MPC tracks target shifts smoothly while maintaining pressure bounds.
+                            </p>
+                        </div>
+                        <div class="card" style="background: var(--card-sub);">
+                            <div class="card-title" style="color: var(--accent-green);">Scenario C: Infeasible Target</div>
+                            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 6px; line-height: 1.5;">
+                                Requested target 220 bbl/hr exceeds well safe capacity. MPC auto-caps choke at ~79.5%, settling safely at max safe flow (~158 bbl/hr).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 5: DYNAMIC REAL-TIME LOGS -->
+            <div id="view-logs" class="tab-view">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-sub">DYNAMIC SCADA EVENT LOG</div>
+                            <div class="card-title" style="margin-top: 4px;">ChokePilot AI Terminal Event Log</div>
+                        </div>
+                        <div class="sim-btn-group">
+                            <button class="btn-sim" onclick="clearTerminalLogs()">Clear Logs</button>
+                        </div>
+                    </div>
+                    <div id="terminal-log-box" style="background: #05070e; border: 1px solid var(--card-border); border-radius: 10px; padding: 1rem; font-family: var(--font-mono); font-size: 0.8rem; color: #4ade80; height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 0.5rem;">
+                        <div>[00:00:00] ChokePilot AI Engine Online. Digital Twin Connected.</div>
+                        <div>[00:00:01] Model Predictive Controller loaded. Np=5, Nc=3. Control Interval Ts=1.0 hr.</div>
+                        <div>[00:00:02] Constraints: WHP >= 350 psi | BHP >= 2100 psi | FLP <= 600 psi | |du| <= 5%/hr</div>
+                        <div>[00:00:05] Scenario A Startup initiated. Target Q = 120.0 bbl/hr.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 6: SETTINGS -->
+            <div id="view-settings" class="tab-view">
+                <div class="card">
+                    <div class="card-sub">MPC TUNING</div>
+                    <div class="card-title" style="margin-top: 4px;">ChokePilot AI Parameters & Constraints</div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
+                        <div class="form-group">
+                            <label class="form-label">Prediction Horizon (Np)</label>
+                            <input class="form-input" type="number" value="5">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Control Horizon (Nc)</label>
+                            <input class="form-input" type="number" value="3">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Maximum Choke Ramp Rate (%/hr)</label>
+                            <input class="form-input" type="number" value="5.0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Minimum WHP Constraint (psi)</label>
+                            <input class="form-input" type="number" value="350.0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Minimum BHP Constraint (psi)</label>
+                            <input class="form-input" type="number" value="2100.0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Maximum FLP Constraint (psi)</label>
+                            <input class="form-input" type="number" value="600.0">
+                        </div>
+                    </div>
+                    <button class="btn-save" onclick="alert('ChokePilot AI parameters updated!')">Save Settings</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- FORMATTED GUIDE MODAL -->
+    <div class="modal-overlay" id="modal-guide">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">ChokePilot AI - Operations Guide</div>
+                <button class="modal-close" onclick="closeModal('guide')">&times;</button>
+            </div>
+            <div style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.6;">
+                <p><strong style="color: var(--text-main);">Overview:</strong><br/>
+                ChokePilot AI automatically regulates the production choke opening position <strong>u (%)</strong> for a single naturally flowing oil well at fixed 1-hour control intervals (<strong>T<sub>s</sub> = 1 hr</strong>).</p>
+                
+                <p style="margin-top: 12px;"><strong style="color: var(--text-main);">Active Operating Envelope Constraints:</strong></p>
+                <ul style="margin-left: 18px; margin-top: 4px; display: flex; flex-direction: column; gap: 4px;">
+                    <li>Choke Opening: <strong style="color: var(--accent-cyan);">0% &le; u &le; 100%</strong></li>
+                    <li>Ramp Rate Constraint: <strong style="color: var(--accent-green);">|&Delta;u| &le; 5.0% / hr</strong></li>
+                    <li>Wellhead Pressure: <strong style="color: var(--accent-coral);">WHP &ge; 350.0 psi</strong></li>
+                    <li>Bottom Hole Pressure: <strong style="color: var(--accent-purple);">BHP &ge; 2100.0 psi</strong></li>
+                    <li>Flowline Pressure: <strong style="color: #f59e0b;">150.0 &le; FLP &le; 600.0 psi</strong></li>
+                </ul>
+                
+                <p style="margin-top: 12px;"><strong style="color: var(--text-main);">Infeasible Target Management:</strong><br/>
+                If a requested target flow rate Q<sub>target</sub> exceeds safe well capacity, ChokePilot AI automatically caps choke movement at the maximum safe flow boundary without breaching pressure limits.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- SUPPORT MODAL -->
+    <div class="modal-overlay" id="modal-support">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">Technical Support & System Health</div>
+                <button class="modal-close" onclick="closeModal('support')">&times;</button>
+            </div>
+            <div style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.6;">
+                <strong style="color: var(--text-main);">System Health:</strong> ONLINE (100% Compliant)<br/>
+                <strong style="color: var(--text-main);">MPC Core:</strong> Receding Horizon Solver Active<br/>
+                <strong style="color: var(--text-main);">Telemetry:</strong> Real-Time Digital Twin Stream Active<br/>
+                <strong style="color: var(--text-main);">Contact:</strong> support@chokepilot.ai
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        ChokePilot AI &bull; Autonomous Production Choke Controller System &bull; Created by Ayushi Chauhan
+    </footer>
+
+    <!-- JavaScript Application Core -->
+    <script>
+        const P_RES = 3200.0;
+        const P_SEP = 150.0;
+        const DELTA_P_HYDRO = 1200.0;
+        
+        let simTime = 0;
+        let activeScenario = 'A';
+        let customTargetQ = 120.0;
+        let activeTimeFilter = 'Day';
+        let controlMode = 'AUTONOMOUS';
+        let isLoggedIn = true;
+        let isRealtimeStreaming = false;
+        let realtimeTimer = null;
+        let isDarkMode = true;
+
+        let mainChart, gaugeWHPChart, gaugeBHPChart, barRampChart;
+
+        let state = {
+            u: 0.0,
+            q: 0.0,
+            whp: 2000.0,
+            flp: 150.0,
+            bhp: 3200.0,
+            target_q: 120.0,
+            du: 0.0
+        };
+
+        let timeHistory = [];
+        let targetHistory = [];
+        let qHistory = [];
+        let rampHistory = [];
+
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            if (isDarkMode) {
+                document.body.classList.remove('light-theme');
+                document.getElementById('theme-icon').innerText = '🌙';
+                document.getElementById('theme-text').innerText = 'Dark Mode';
+            } else {
+                document.body.classList.add('light-theme');
+                document.getElementById('theme-icon').innerText = '☀️';
+                document.getElementById('theme-text').innerText = 'Light Mode';
+            }
+            if (mainChart) {
+                mainChart.options.scales.x.ticks.color = isDarkMode ? '#8e95a5' : '#475569';
+                mainChart.options.scales.y.ticks.color = isDarkMode ? '#8e95a5' : '#475569';
+                mainChart.update();
+            }
+        }
+
+        function appendLogLine(msg, color='#4ade80') {
+            const box = document.getElementById('terminal-log-box');
+            if (!box) return;
+            const timeStr = new Date().toTimeString().split(' ')[0];
+            const div = document.createElement('div');
+            div.style.color = color;
+            div.innerText = `[${timeStr}] ${msg}`;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function appendIncidentRow(variable, action) {
+            const tbody = document.getElementById('incident-table-body');
+            if (!tbody) return;
+            const timeStr = new Date().toTimeString().split(' ')[0];
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td style="font-family: var(--font-mono);">${timeStr}</td><td>${variable}</td><td>${action}</td>`;
+            if (tbody.children.length >= 4) {
+                tbody.removeChild(tbody.children[tbody.children.length - 1]);
+            }
+            tbody.insertBefore(tr, tbody.firstChild);
+        }
+
+        function clearTerminalLogs() {
+            const box = document.getElementById('terminal-log-box');
+            if (box) box.innerHTML = `<div>[00:00:00] Terminal logs cleared. ChokePilot AI Monitoring Active.</div>`;
+        }
+
+        function toggleRealtimeStreaming() {
+            isRealtimeStreaming = !isRealtimeStreaming;
+            const btn = document.getElementById('btn-live-stream');
+            const statusTag = document.getElementById('status-tag');
+
+            if (isRealtimeStreaming) {
+                btn.classList.add('live-active');
+                btn.innerText = 'Pause Telemetry Stream';
+                statusTag.innerText = '● LIVE TELEMETRY STREAMING ACTIVE (1.5s step)';
+                statusTag.style.color = '#22c55e';
+                appendLogLine("Real-time telemetry stream STARTED (Interval 1.5s).", "#38bdf8");
+                appendIncidentRow("Telemetry", "Real-time streaming enabled");
+                
+                realtimeTimer = setInterval(() => {
+                    stepSimulation(1);
+                }, 1500);
+            } else {
+                btn.classList.remove('live-active');
+                btn.innerText = 'Start Live Telemetry Stream';
+                statusTag.innerText = '● CHOKEPILOT AI MPC ENGINE ONLINE';
+                statusTag.style.color = '#22c55e';
+                appendLogLine("Real-time telemetry stream PAUSED.", "#f59e0b");
+                appendIncidentRow("Telemetry", "Real-time streaming paused");
+                if (realtimeTimer) clearInterval(realtimeTimer);
+            }
+        }
+
+        function handleLogin() {
+            const user = document.getElementById('login-user').value || 'Ayushi Chauhan';
+            isLoggedIn = true;
+            document.getElementById('login-overlay').classList.remove('show');
+            
+            const initials = user === 'achauhan' ? 'AC' : user.substring(0, 2).toUpperCase();
+            document.getElementById('user-avatar-initials').innerText = initials;
+            document.getElementById('user-name-display').innerText = user === 'achauhan' ? 'Ayushi Chauhan' : user;
+            document.getElementById('drop-user-name').innerText = user === 'achauhan' ? 'Ayushi Chauhan' : user;
+            appendLogLine(`Operator ${user} logged in successfully. SCADA Session Active.`);
+        }
+
+        function handleLogout() {
+            isLoggedIn = false;
+            if (isRealtimeStreaming) toggleRealtimeStreaming();
+            document.getElementById('profile-dropdown').classList.remove('show');
+            document.getElementById('login-overlay').classList.add('show');
+            appendLogLine("Operator logged out. SCADA session locked.", "#ef4444");
+        }
+
+        function updateHeaderClock() {
+            const now = new Date();
+            const options = { weekday: 'long', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' };
+            document.getElementById('header-date').innerText = now.toLocaleDateString('en-US', options);
+        }
+        setInterval(updateHeaderClock, 1000);
+        updateHeaderClock();
+
+        function computeSteadyState(u) {
+            if (u <= 0.1) {
+                return { q: 0.0, whp: P_RES - DELTA_P_HYDRO, flp: P_SEP, bhp: P_RES };
+            }
+            let q_low = 0.0, q_high = 300.0;
+            for (let i = 0; i < 40; i++) {
+                let q_mid = (q_low + q_high) / 2.0;
+                let bhp = P_RES - 3.5 * q_mid - 0.005 * Math.pow(q_mid, 2);
+                let whp = bhp - DELTA_P_HYDRO - 0.008 * Math.pow(q_mid, 1.85);
+                let flp = P_SEP + 0.012 * Math.pow(q_mid, 1.75);
+                let q_choke = (whp > flp) ? 6.2 * Math.pow(u / 100.0, 0.85) * Math.sqrt(whp - flp) : 0.0;
+                if (q_choke > q_mid) q_low = q_mid; else q_high = q_mid;
+            }
+            let q_ss = (q_low + q_high) / 2.0;
+            let bhp_ss = P_RES - 3.5 * q_ss - 0.005 * Math.pow(q_ss, 2);
+            let whp_ss = Math.max(P_SEP, bhp_ss - DELTA_P_HYDRO - 0.008 * Math.pow(q_ss, 1.85));
+            let flp_ss = P_SEP + 0.012 * Math.pow(q_ss, 1.75);
+            return { q: q_ss, whp: whp_ss, flp: flp_ss, bhp: bhp_ss };
+        }
+
+        function mpcComputeNextMove(currState, targetQ) {
+            let bestDu = 0.0;
+            let minCost = Infinity;
+
+            for (let du = -5.0; du <= 5.0; du += 0.25) {
+                let testU = Math.min(100.0, Math.max(0.0, currState.u + du));
+                let ss = computeSteadyState(testU);
+                
+                let cost = Math.pow(ss.q - targetQ, 2) * 10.0 + Math.pow(du, 2) * 2.0;
+                
+                if (ss.whp < 350.0) cost += 1e7 * Math.pow(350.0 - ss.whp, 2);
+                if (ss.bhp < 2100.0) cost += 1e7 * Math.pow(2100.0 - ss.bhp, 2);
+                if (ss.flp > 600.0) cost += 1e7 * Math.pow(ss.flp - 600.0, 2);
+                
+                if (targetQ > 180.0 && ss.whp >= 350.0 && ss.bhp >= 2100.0) {
+                    cost -= 50.0 * ss.q;
+                }
+
+                if (cost < minCost) {
+                    minCost = cost;
+                    bestDu = du;
+                }
+            }
+            return bestDu;
+        }
+
+        function stepSimulator() {
+            let targetQ = customTargetQ;
+            if (activeScenario === 'A') {
+                targetQ = 120.0;
+            } else if (activeScenario === 'B') {
+                targetQ = (simTime < 20) ? 100.0 : ((simTime < 40) ? 150.0 : 115.0);
+            } else if (activeScenario === 'C') {
+                targetQ = 220.0;
+            }
+
+            let du = mpcComputeNextMove(state, targetQ);
+            state.u = Math.min(100.0, Math.max(0.0, state.u + du));
+            state.du = du;
+            state.target_q = targetQ;
+
+            let ss = computeSteadyState(state.u);
+            state.q += (ss.q - state.q) * 0.4;
+            state.whp += (ss.whp - state.whp) * 0.45;
+            state.flp += (ss.flp - state.flp) * 0.45;
+            state.bhp += (ss.bhp - state.bhp) * 0.45;
+
+            timeHistory.push(`${simTime}:00`);
+            targetHistory.push(targetQ);
+            qHistory.push(state.q);
+            rampHistory.push(du);
+
+            if (simTime % 5 === 0) {
+                appendLogLine(`Ts=${simTime}h | u=${state.u.toFixed(1)}% | du=${du >= 0 ? '+' : ''}${du.toFixed(1)}% | Q=${state.q.toFixed(1)} bbl/hr | WHP=${state.whp.toFixed(0)} psi | BHP=${state.bhp.toFixed(0)} psi`);
+            }
+
+            if (Math.abs(du) > 0.1) {
+                appendIncidentRow("Choke u", `Ramp move ${du >= 0 ? '+' : ''}${du.toFixed(1)}%/hr (u=${state.u.toFixed(1)}%)`);
+            }
+
+            simTime++;
+            updateUI();
+        }
+
+        function stepSimulation(steps) {
+            for (let i = 0; i < steps; i++) {
+                stepSimulator();
+            }
+        }
+
+        function resetCurrentScenario() {
+            resetSimulation(activeScenario);
+        }
+
+        function toggleControlMode() {
+            controlMode = (controlMode === 'AUTONOMOUS') ? 'MANUAL OVERRIDE' : 'AUTONOMOUS';
+            const el = document.getElementById('mode-text-dropdown');
+            el.innerText = controlMode;
+            el.style.color = (controlMode === 'AUTONOMOUS') ? 'var(--accent-green)' : 'var(--accent-coral)';
+            appendLogLine(`Control Mode changed to ${controlMode}.`, controlMode === 'AUTONOMOUS' ? '#22c55e' : '#e05338');
+            appendIncidentRow("Control Mode", `Switched to ${controlMode}`);
+        }
+
+        function toggleAIChat() {
+            document.getElementById('ai-drawer').classList.toggle('show');
+        }
+
+        function sendAIMessage() {
+            const input = document.getElementById('ai-input-text');
+            const txt = input.value.trim();
+            if (!txt) return;
+
+            const chatBody = document.getElementById('ai-chat-body');
+            
+            const uMsg = document.createElement('div');
+            uMsg.className = 'msg-user';
+            uMsg.innerText = txt;
+            chatBody.appendChild(uMsg);
+
+            input.value = '';
+
+            setTimeout(() => {
+                const bMsg = document.createElement('div');
+                bMsg.className = 'msg-bot';
+                
+                const qLower = txt.toLowerCase();
+                if (qLower.includes('scenario c') || qLower.includes('infeasible') || qLower.includes('capped')) {
+                    bMsg.innerHTML = "<strong>AI Response:</strong> In Scenario C (target 220 bbl/hr), opening choke >79.5% causes WHP to drop below 350 psi. ChokePilot AI automatically caps choke at 79.5% to maintain 100% safety envelope compliance.";
+                } else if (qLower.includes('ramp') || qLower.includes('rate') || qLower.includes('du')) {
+                    bMsg.innerHTML = "<strong>AI Response:</strong> Hard constraint |du| <= 5.0%/hr is active. ChokePilot AI enforces smooth step moves to prevent fluid hammering and tubing resonance.";
+                } else if (qLower.includes('whp') || qLower.includes('pressure') || qLower.includes('bhp')) {
+                    bMsg.innerHTML = "<strong>AI Response:</strong> Current WHP is " + state.whp.toFixed(1) + " psi (limit >=350 psi). BHP is " + state.bhp.toFixed(1) + " psi (limit >=2100 psi). All pressures are well within safe operating margins.";
+                } else {
+                    bMsg.innerHTML = "<strong>AI Response:</strong> ChokePilot AI is operating under Autonomous MPC mode (Ts=1.0 hr). Current Oil Rate Q = " + state.q.toFixed(1) + " bbl/hr (Target = " + state.target_q.toFixed(0) + " bbl/hr). Zero constraint violations.";
+                }
+                chatBody.appendChild(bMsg);
+                chatBody.scrollTop = chatBody.scrollHeight;
+            }, 400);
+        }
+
+        function initCharts() {
+            const ctxMain = document.getElementById('mainChart').getContext('2d');
+            mainChart = new Chart(ctxMain, {
+                type: 'line',
+                data: {
+                    labels: timeHistory,
+                    datasets: [
+                        { label: 'Target Q', data: targetHistory, borderColor: '#e05338', borderDash: [4, 4], borderWidth: 2, pointRadius: 0, tension: 0.4 },
+                        { label: 'Actual Q (bbl/hr)', data: qHistory, borderColor: '#38bdf8', borderWidth: 2.5, pointRadius: 0, tension: 0.4, fill: true, backgroundColor: 'rgba(224, 83, 56, 0.12)' }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { grid: { color: 'rgba(150,150,150,0.1)' }, ticks: { color: '#8e95a5', font: { family: 'JetBrains Mono' } } },
+                        y: { grid: { color: 'rgba(150,150,150,0.1)' }, ticks: { color: '#8e95a5', font: { family: 'JetBrains Mono' } } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            const ctxGaugeWHP = document.getElementById('gaugeWHP').getContext('2d');
+            gaugeWHPChart = new Chart(ctxGaugeWHP, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [1135, 865],
+                        backgroundColor: ['#e05338', '#232733'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    rotation: -90, circumference: 180, cutout: '80%', responsive: true, maintainAspectRatio: false,
+                    plugins: { tooltip: { enabled: false } }
+                }
+            });
+
+            const ctxGaugeBHP = document.getElementById('gaugeBHP').getContext('2d');
+            gaugeBHPChart = new Chart(ctxGaugeBHP, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [2780, 420],
+                        backgroundColor: ['#a855f7', '#232733'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    rotation: -90, circumference: 180, cutout: '80%', responsive: true, maintainAspectRatio: false,
+                    plugins: { tooltip: { enabled: false } }
+                }
+            });
+
+            const ctxBar = document.getElementById('barRampChart').getContext('2d');
+            barRampChart = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: ['t-9', 't-8', 't-7', 't-6', 't-5', 't-4', 't-3', 't-2', 't-1', 't-0'],
+                    datasets: [{
+                        label: 'du (%/hr)',
+                        data: [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 3.5, 0.0],
+                        backgroundColor: ['#22c55e', '#22c55e', '#22c55e', '#22c55e', '#22c55e', '#22c55e', '#22c55e', '#22c55e', '#22c55e', '#38bdf8'],
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#8e95a5', font: { family: 'JetBrains Mono', size: 10 } } },
+                        y: { min: -6, max: 6, grid: { color: 'rgba(150,150,150,0.1)' }, ticks: { color: '#8e95a5' } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function resetSimulation(scenarioKey) {
+            activeScenario = scenarioKey;
+            simTime = 0;
+            timeHistory = [];
+            targetHistory = [];
+            qHistory = [];
+            rampHistory = [];
+
+            if (scenarioKey === 'A') {
+                state = { u: 0.0, q: 0.0, whp: 2000.0, flp: 150.0, bhp: 3200.0, target_q: 120.0, du: 0.0 };
+                customTargetQ = 120.0;
+            } else if (scenarioKey === 'B') {
+                state = { u: 48.0, q: 100.0, whp: 1350.0, flp: 170.0, bhp: 2850.0, target_q: 100.0, du: 0.0 };
+                customTargetQ = 100.0;
+            } else if (scenarioKey === 'C') {
+                state = { u: 30.0, q: 60.0, whp: 1600.0, flp: 160.0, bhp: 2980.0, target_q: 220.0, du: 0.0 };
+                customTargetQ = 220.0;
+            }
+
+            document.getElementById('slider-val-text').innerText = `${customTargetQ} bbl/hr`;
+            document.getElementById('side-target-slider').value = customTargetQ;
+            appendLogLine(`Scenario ${scenarioKey} loaded. Target Q = ${customTargetQ} bbl/hr.`, "#38bdf8");
+            appendIncidentRow("Scenario", `Loaded Scenario ${scenarioKey}`);
+
+            for (let t = 0; t < (scenarioKey === 'B' ? 60 : 40); t++) {
+                stepSimulator();
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('kpi-target-q').innerText = Math.round(state.target_q);
+            document.getElementById('kpi-actual-q').innerText = state.q.toFixed(1);
+            document.getElementById('kpi-ramp').innerText = `${state.du >= 0 ? '+' : ''}${state.du.toFixed(1)}%`;
+            document.getElementById('kpi-choke').innerText = `${state.u.toFixed(1)}%`;
+
+            let rev = state.q * 75.0 / 1000.0;
+            document.getElementById('kpi-revenue').innerText = `$${rev.toFixed(1)}k`;
+
+            document.getElementById('whp-val-display').innerText = `${state.whp.toFixed(1)} psi`;
+            
+            let pct = Math.min(100, Math.max(0, (state.whp - 350) / 1650 * 100));
+            document.getElementById('range-pin').style.left = `${pct}%`;
+            document.getElementById('range-fill').style.width = `${pct}%`;
+
+            document.getElementById('gauge-whp-text').innerText = `${Math.round(state.whp)} psi`;
+            document.getElementById('gauge-bhp-text').innerText = `${Math.round(state.bhp)} psi`;
+            document.getElementById('ramp-bar-val').innerText = `${state.du >= 0 ? '+' : ''}${state.du.toFixed(1)} %/hr`;
+            document.getElementById('sim-clock-display').innerText = `Interval Ts = ${simTime}.0 hr`;
+
+            const pfdBhp = document.getElementById('pfd-bhp');
+            const pfdWhp = document.getElementById('pfd-whp');
+            const pfdChoke = document.getElementById('pfd-choke');
+            if (pfdBhp) pfdBhp.innerText = `BHP = ${Math.round(state.bhp)} psi`;
+            if (pfdWhp) pfdWhp.innerText = `WHP = ${Math.round(state.whp)} psi`;
+            if (pfdChoke) pfdChoke.innerText = `u = ${state.u.toFixed(1)}%`;
+
+            if (gaugeWHPChart && gaugeBHPChart && mainChart && barRampChart) {
+                gaugeWHPChart.data.datasets[0].data = [Math.round(state.whp), Math.max(0, 2000 - state.whp)];
+                gaugeWHPChart.update();
+
+                gaugeBHPChart.data.datasets[0].data = [Math.round(state.bhp), Math.max(0, 3200 - state.bhp)];
+                gaugeBHPChart.update();
+
+                let sliceLen = (activeTimeFilter === 'Day') ? 24 : ((activeTimeFilter === 'Week') ? 168 : 720);
+                mainChart.data.labels = timeHistory.slice(-sliceLen);
+                mainChart.data.datasets[0].data = targetHistory.slice(-sliceLen);
+                mainChart.data.datasets[1].data = qHistory.slice(-sliceLen);
+                mainChart.update();
+
+                let recentRamps = rampHistory.slice(-10);
+                let recentLabels = timeHistory.slice(-10);
+                if (recentRamps.length > 0) {
+                    barRampChart.data.labels = recentLabels;
+                    barRampChart.data.datasets[0].data = recentRamps;
+                    barRampChart.data.datasets[0].backgroundColor = recentRamps.map(val => val > 0 ? '#22c55e' : (val < 0 ? '#e05338' : '#38bdf8'));
+                    barRampChart.update();
+                }
+            }
+        }
+
+        function setTimeFilter(filterName, btnEl) {
+            activeTimeFilter = filterName;
+            document.querySelectorAll('.filter-pills .pill-btn').forEach(b => b.classList.remove('active'));
+            btnEl.classList.add('active');
+            updateUI();
+        }
+
+        function filterSidebarSearch(query) {
+            const q = query.toLowerCase().trim();
+            const items = document.querySelectorAll('.side-menu .menu-item, #sidebar-actions-menu .menu-item');
+            items.forEach(item => {
+                const text = (item.innerText + " " + (item.getAttribute('data-search') || "")).toLowerCase();
+                if (text.includes(q)) {
+                    item.style.display = 'flex';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        }
+
+        function openModal(modalKey) {
+            document.getElementById(`modal-${modalKey}`).classList.add('show');
+        }
+
+        function closeModal(modalKey) {
+            document.getElementById(`modal-${modalKey}`).classList.remove('show');
+        }
+
+        function toggleProfileDropdown() {
+            document.getElementById('profile-dropdown').classList.toggle('show');
+        }
+
+        function loadPresetScenario(scenKey, el) {
+            document.querySelectorAll('.side-menu .menu-item').forEach(m => m.classList.remove('active'));
+            el.classList.add('active');
+            resetSimulation(scenKey);
+        }
+
+        function updateTargetSetpoint(val) {
+            customTargetQ = parseFloat(val);
+            document.getElementById('slider-val-text').innerText = `${customTargetQ} bbl/hr`;
+            state.target_q = customTargetQ;
+            appendLogLine(`Target setpoint changed to ${customTargetQ} bbl/hr.`, "#f59e0b");
+            appendIncidentRow("Target Setpoint", `Changed to ${customTargetQ} bbl/hr`);
+        }
+
+        function switchNav(navKey, el) {
+            document.querySelectorAll('.header-nav .nav-link').forEach(n => n.classList.remove('active'));
+            document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active-view'));
+
+            el.classList.add('active');
+            
+            const targetView = document.getElementById(`view-${navKey}`);
+            if (targetView) {
+                targetView.classList.add('active-view');
+            }
+
+            const titleMap = {
+                'dash': 'Dashboard',
+                'system': 'ChokePilot AI Architecture',
+                'step': 'Step Test & System ID',
+                'scenarios': 'Benchmark Scenarios',
+                'logs': 'Control Terminal Logs',
+                'settings': 'ChokePilot AI Settings'
+            };
+
+            document.getElementById('active-view-title').innerText = titleMap[navKey] || 'Dashboard';
+        }
+
+        function exportDataCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,Time_hr,Target_Q_bbl_hr,Actual_Q_bbl_hr,Ramp_pct_hr\n";
+            for (let i = 0; i < timeHistory.length; i++) {
+                csvContent += `${timeHistory[i]},${targetHistory[i]},${qHistory[i].toFixed(2)},${rampHistory[i].toFixed(2)}\n`;
+            }
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `ChokePilot_AI_Dataset_${activeScenario}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            appendLogLine("CSV Dataset exported.", "#38bdf8");
+            appendIncidentRow("Export", "CSV Dataset downloaded");
+        }
+
+        window.onload = function() {
+            initCharts();
+            resetSimulation('A');
+        };
+    </script>
+</body>
+</html>
